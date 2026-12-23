@@ -1,0 +1,12 @@
+{
+  "appId": "com.aidb.assistant",
+  "appName": "AI DB Assistant",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "http",
+    "cleartext": true
+  },
+  "android": {
+    "allowMixedContent": true
+  }
+}

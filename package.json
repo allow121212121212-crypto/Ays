@@ -1,0 +1,16 @@
+{
+  "name": "android-ai-db-assistant",
+  "version": "1.0.0",
+  "description": "Android AI & Database Assistant App",
+  "scripts": {
+    "sync": "npx cap sync android",
+    "open-android": "npx cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.1.2",
+    "@capacitor/core": "^6.1.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.1.2"
+  }
+}
