@@ -1,0 +1,11 @@
+{
+  "name": "مساعد الذكاء الاصطناعي وقواعد البيانات",
+  "short_name": "AI DB Assistant",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#141414",
+  "theme_color": "#141414",
+  "dir": "rtl",
+  "lang": "ar"
+}

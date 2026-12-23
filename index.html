@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#141414" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="manifest.json" />
+  <title>مساعد الذكاء الاصطناعي وقواعد البيانات</title>
+
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/sql-wasm.js"></script>
+
+  <style>
+    :root {
+      --bg-main: #181818;
+      --bg-sidebar: #111111;
+      --bg-input: #262626;
+      --bg-user-msg: #282828;
+      --text-primary: #f2f2f2;
+      --text-secondary: #9e9e9e;
+      --accent: #10a37f;
+      --accent-blue: #3b82f6;
+      --accent-amber: #f59e0b;
+      --danger: #ef4444;
+      --border: #333333;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, Tahoma, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background-color: var(--bg-main);
+      color: var(--text-primary);
+      display: flex;
+      height: 100dvh;
+      overflow: hidden;
+      padding-top: var(--safe-top);
+      padding-bottom: var(--safe-bottom);
+    }
+
+    .drawer-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      z-index: 90;
+    }
+    .drawer-overlay.open { display: block; }
+
+    .sidebar {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: 84%;
+      max-width: 320px;
+      background-color: var(--bg-sidebar);
+      display: flex;
+      flex-direction: column;
+      padding: calc(14px + var(--safe-top)) 14px calc(14px + var(--safe-bottom));
+      border-left: 1px solid var(--border);
+      z-index: 100;
+      transform: translateX(100%);
+      transition: transform 0.25s ease;
+      overflow-y: auto;
+    }
+    .sidebar.open { transform: translateX(0); }
+
+    @media (min-width: 769px) {
+      .sidebar { position: static; transform: none; width: 310px; }
+      .menu-btn, .drawer-overlay { display: none !important; }
+    }
+
+    .new-chat-btn {
+      background: var(--accent);
+      border: none;
+      color: #fff;
+      padding: 12px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .history-list {
+      flex: 1;
+      overflow-y: auto;
+      margin: 12px 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-height: 90px;
+    }
+
+    .history-item {
+      padding: 10px;
+      border-radius: 8px;
+      font-size: 13px;
+      color: var(--text-secondary);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #1a1a1a;
+    }
+    .history-item.active { background: #262626; color: var(--text-primary); border: 1px solid var(--border); }
+    .history-item span { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .settings-panel {
+      border-top: 1px solid var(--border);
+      padding-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .settings-panel label { font-size: 11px; color: var(--text-secondary); font-weight: 600; }
+    .settings-panel input, .settings-panel select, .settings-panel textarea {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      padding: 9px;
+      border-radius: 8px;
+      font-size: 13px;
+      width: 100%;
+      outline: none;
+    }
+
+    .main-area {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .header {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--bg-sidebar);
+    }
+
+    .header-left { display: flex; align-items: center; gap: 10px; }
+    .menu-btn {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      font-size: 18px;
+      padding: 6px 10px;
+      border-radius: 8px;
+    }
+
+    .badge-db {
+      background: #2a2215;
+      border: 1px solid var(--accent-amber);
+      color: var(--accent-amber);
+      padding: 3px 8px;
+      border-radius: 12px;
+      font-size: 11px;
+    }
+
+    .chat-container {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .empty-state {
+      margin: auto;
+      text-align: center;
+      color: var(--text-secondary);
+      padding: 16px;
+    }
+    .empty-state h2 { color: var(--text-primary); font-size: 19px; margin-bottom: 8px; }
+
+    .quick-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+      margin-top: 14px;
+    }
+    .quick-card {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      padding: 11px;
+      border-radius: 10px;
+      font-size: 13px;
+      text-align: right;
+      color: var(--text-primary);
+    }
+
+    .message {
+      display: flex;
+      flex-direction: column;
+      max-width: 94%;
+      line-height: 1.65;
+      font-size: 15px;
+    }
+    .message.user {
+      align-self: flex-start;
+      background-color: var(--bg-user-msg);
+      padding: 11px 15px;
+      border-radius: 16px;
+    }
+    .message.assistant { align-self: flex-end; width: 100%; }
+    .role-badge { font-size: 11px; font-weight: 700; margin-bottom: 4px; color: var(--accent); }
+    .message.user .role-badge { color: var(--text-secondary); }
+
+    .code-wrapper {
+      margin: 10px 0;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      direction: ltr;
+      text-align: left;
+    }
+    .code-header {
+      background: #111;
+      padding: 7px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+    .code-actions { display: flex; gap: 6px; }
+    .copy-btn, .run-sql-btn {
+      border: none;
+      color: #fff;
+      padding: 5px 10px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .copy-btn { background: #333; }
+    .run-sql-btn { background: var(--accent); }
+    .code-wrapper pre { margin: 0; padding: 12px; overflow-x: auto; background: #0d0d0d; font-size: 12.5px; }
+
+    .sql-result-box { background: #141414; border-top: 1px solid var(--border); padding: 10px; direction: rtl; text-align: right; }
+    .sql-result-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 12px; color: var(--accent); }
+    .export-xlsx-btn { background: var(--accent-blue); color: #fff; border: none; padding: 5px 10px; border-radius: 6px; font-size: 11px; }
+    .table-scroll { max-height: 260px; overflow: auto; border: 1px solid var(--border); border-radius: 6px; }
+    .db-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .db-table th, .db-table td { border: 1px solid var(--border); padding: 6px 8px; white-space: nowrap; }
+    .db-table th { background: #242424; color: var(--accent-amber); position: sticky; top: 0; }
+
+    .input-wrapper {
+      padding: 8px 10px 12px;
+      background: var(--bg-sidebar);
+      border-top: 1px solid var(--border);
+    }
+    .attachment-bar { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+    .attachment-chip {
+      background: var(--bg-input);
+      border: 1px solid var(--accent-blue);
+      padding: 4px 10px;
+      border-radius: 14px;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .input-box {
+      background-color: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 8px 10px;
+      display: flex;
+      align-items: flex-end;
+      gap: 6px;
+    }
+    .tool-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-secondary);
+      font-size: 20px;
+      padding: 4px;
+    }
+    textarea#promptInput {
+      flex: 1;
+      background: transparent;
+      border: none;
+      color: var(--text-primary);
+      resize: none;
+      max-height: 120px;
+      min-height: 24px;
+      font-size: 15px;
+      outline: none;
+    }
+    .send-btn {
+      background-color: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 12px;
+      padding: 8px 14px;
+      font-weight: 700;
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="drawer-overlay" id="drawerOverlay" onclick="toggleDrawer(false)"></div>
+
+  <aside class="sidebar" id="sidebar">
+    <button class="new-chat-btn" onclick="startNewChat(); toggleDrawer(false);">+ محادثة جديدة</button>
+    <div class="history-list" id="historyList"></div>
+
+    <div class="settings-panel">
+      <label>محرك قواعد البيانات على الأندرويد:</label>
+      <select id="dbModeSelect" onchange="saveSettings()">
+        <option value="sqlite">SQLite محلي على الهاتف (.db / .sqlite)</option>
+        <option value="remote">خادم Oracle / Access عبر الشبكة (server.js)</option>
+      </select>
+
+      <div id="remoteServerBox">
+        <label>عنوان الخادم في الشبكة (IP الحاسوب):</label>
+        <input type="text" id="serverUrlInput" value="http://192.168.1.100:3000" onchange="saveSettings()" />
+      </div>
+
+      <label>مزود الذكاء الاصطناعي:</label>
+      <select id="aiProviderSelect" onchange="saveSettings()">
+        <option value="openai">OpenAI API (مباشر من الهاتف)</option>
+        <option value="ollama">Ollama على الحاسوب عبر Wi-Fi</option>
+      </select>
+
+      <label>مفتاح OpenAI API (أو اسم نموذج Ollama):</label>
+      <input type="password" id="apiKeyInput" placeholder="sk-... أو qwen2.5-coder:7b" onchange="saveSettings()" />
+
+      <label>مخطط الجداول (Schema Context):</label>
+      <textarea id="schemaInput" rows="2" placeholder="أسماء الجداول والأعمدة..." onchange="saveSettings()"></textarea>
+    </div>
+  </aside>
+
+  <main class="main-area">
+    <header class="header">
+      <div class="header-left">
+        <button class="menu-btn" onclick="toggleDrawer(true)">☰</button>
+        <div>
+          <strong style="font-size:14px;">مساعد البيانات</strong>
+          <span class="badge-db" id="dbBadge">SQLite محلي</span>
+        </div>
+      </div>
+      <span id="statusIndicator" style="font-size: 11px; color: var(--accent);">● جاهز</span>
+    </header>
+
+    <div class="chat-container" id="chatContainer"></div>
+
+    <div class="input-wrapper">
+      <div class="attachment-bar" id="attachmentBar"></div>
+      <div class="input-box">
+        <input type="file" id="fileInput" hidden accept=".db,.sqlite,.xlsx,.xls,.csv,.sql,.txt,image/*" onchange="handleFileSelect(event)" />
+        <button class="tool-btn" onclick="document.getElementById('fileInput').click()">📎</button>
+        <button class="tool-btn" id="micBtn" onclick="startVoice()">🎤</button>
+        <textarea id="promptInput" rows="1" placeholder="اكتب سؤالك أو ارفع ملف Excel / SQLite..."></textarea>
+        <button class="send-btn" id="sendBtn" onclick="sendMessage()">إرسال</button>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const sidebar = document.getElementById("sidebar");
+    const drawerOverlay = document.getElementById("drawerOverlay");
+    const chatContainer = document.getElementById("chatContainer");
+    const promptInput = document.getElementById("promptInput");
+    const sendBtn = document.getElementById("sendBtn");
+    const dbModeSelect = document.getElementById("dbModeSelect");
+    const serverUrlInput = document.getElementById("serverUrlInput");
+    const aiProviderSelect = document.getElementById("aiProviderSelect");
+    const apiKeyInput = document.getElementById("apiKeyInput");
+    const schemaInput = document.getElementById("schemaInput");
+    const historyList = document.getElementById("historyList");
+    const statusIndicator = document.getElementById("statusIndicator");
+    const dbBadge = document.getElementById("dbBadge");
+    const attachmentBar = document.getElementById("attachmentBar");
+
+    let conversations = JSON.parse(localStorage.getItem("android_ai_chats") || "[]");
+    let currentChatId = null;
+    let pendingAttachment = null;
+    let localSqliteDb = null;
+    let queryCache = {};
+
+    function toggleDrawer(open) {
+      sidebar.classList.toggle("open", open);
+      drawerOverlay.classList.toggle("open", open);
+    }
+
+    dbModeSelect.value = localStorage.getItem("and_db_mode") || "sqlite";
+    serverUrlInput.value = localStorage.getItem("and_server_url") || "http://192.168.1.100:3000";
+    aiProviderSelect.value = localStorage.getItem("and_ai_provider") || "openai";
+    apiKeyInput.value = localStorage.getItem("and_api_key") || "";
+    schemaInput.value = localStorage.getItem("and_schema") || "";
+
+    function saveSettings() {
+      localStorage.setItem("and_db_mode", dbModeSelect.value);
+      localStorage.setItem("and_server_url", serverUrlInput.value.trim());
+      localStorage.setItem("and_ai_provider", aiProviderSelect.value);
+      localStorage.setItem("and_api_key", apiKeyInput.value.trim());
+      localStorage.setItem("and_schema", schemaInput.value);
+      dbBadge.textContent = dbModeSelect.value === "sqlite" ? "SQLite محلي" : "خادم Oracle/Access";
+    }
+    saveSettings();
+
+    let SQL = null;
+    initSqlJs({ locateFile: file => `https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/${file}` }).then(sqlModule => {
+      SQL = sqlModule;
+      localSqliteDb = new SQL.Database();
+    });
+
+    const renderer = new marked.Renderer();
+    renderer.code = function(codeObj) {
+      const codeText = typeof codeObj === "string" ? codeObj : codeObj.text;
+      const lang = (typeof codeObj === "object" && codeObj.lang) ? codeObj.lang.toLowerCase() : "code";
+      const validLang = hljs.getLanguage(lang) ? lang : "plaintext";
+      const highlighted = hljs.highlight(codeText, { language: validLang }).value;
+      const encoded = encodeURIComponent(codeText);
+      const blockId = "sql_" + Math.random().toString(36).substring(2, 9);
+      const isSql = lang === "sql" || /^\s*(SELECT|WITH)\b/i.test(codeText);
+      const runBtn = isSql ? `<button class="run-sql-btn" onclick="runSqlQuery('${blockId}', '${encoded}')">▶ تشغيل</button>` : "";
+
+      return `
+        <div class="code-wrapper" id="${blockId}">
+          <div class="code-header">
+            <span>${lang.toUpperCase()}</span>
+            <div class="code-actions">
+              ${runBtn}
+              <button class="copy-btn" onclick="copyText(this, '${encoded}')">نسخ</button>
+            </div>
+          </div>
+          <pre><code class="hljs ${validLang}">${highlighted}</code></pre>
+          <div class="sql-output-area"></div>
+        </div>`;
+    };
+    marked.setOptions({ renderer, breaks: true });
+
+    window.copyText = function(btn, encoded) {
+      navigator.clipboard.writeText(decodeURIComponent(encoded));
+      btn.textContent = "تم ✓";
+      setTimeout(() => (btn.textContent = "نسخ"), 1500);
+    };
+
+    window.runSqlQuery = async function(blockId, encodedSql) {
+      const sql = decodeURIComponent(encodedSql);
+      const outArea = document.getElementById(blockId).querySelector(".sql-output-area");
+      outArea.innerHTML = `<div class="sql-result-box" style="color:var(--accent-amber);">⏳ جاري التنفيذ...</div>`;
+
+      try {
+        if (dbModeSelect.value === "sqlite") {
+          if (!localSqliteDb) throw new Error("لم يتم تحميل قاعدة بيانات SQLite بعد. أرفق ملف .db أو .xlsx أولاً.");
+          const res = localSqliteDb.exec(sql);
+          if (!res.length) {
+            outArea.innerHTML = `<div class="sql-result-box">✅ تم التنفيذ (0 صفوف).</div>`;
+            return;
+          }
+          const columns = res[0].columns;
+          const rows = res[0].values.map(vals => {
+            const obj = {};
+            columns.forEach((c, i) => obj[c] = vals[i]);
+            return obj;
+          });
+          queryCache[blockId] = rows;
+          renderTable(outArea, blockId, columns, rows);
+        } else {
+          const baseUrl = serverUrlInput.value.trim().replace(/\/$/, "");
+          const response = await fetch(`${baseUrl}/api/run-sql`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ sql })
+          });
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.error || "خطأ في الخادم.");
+          queryCache[blockId] = data.rows;
+          renderTable(outArea, blockId, data.columns, data.rows);
+        }
+      } catch (err) {
+        outArea.innerHTML = `<div class="sql-result-box" style="color:var(--danger);">❌ ${err.message}</div>`;
+      }
+    };
+
+    function renderTable(container, blockId, columns, rows) {
+      const thead = "<tr>" + columns.map(c => `<th>${c}</th>`).join("") + "</tr>";
+      const tbody = rows.slice(0, 200).map(r => "<tr>" + columns.map(c => `<td>${r[c] ?? ""}</td>`).join("") + "</tr>").join("");
+      container.innerHTML = `
+        <div class="sql-result-box">
+          <div class="sql-result-header">
+            <span>✅ ${rows.length} سجل</span>
+            <button class="export-xlsx-btn" onclick="exportExcel('${blockId}')">📥 Excel</button>
+          </div>
+          <div class="table-scroll"><table class="db-table"><thead>${thead}</thead><tbody>${tbody}</tbody></table></div>
+        </div>`;
+    }
+
+    window.exportExcel = function(blockId) {
+      const rows = queryCache[blockId];
+      if (!rows) return;
+      const ws = XLSX.utils.json_to_sheet(rows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "Data");
+      XLSX.writeFile(wb, `Android_Export_${Date.now()}.xlsx`);
+    };
+
+    function handleFileSelect(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const name = file.name.toLowerCase();
+
+      if (name.endsWith(".db") || name.endsWith(".sqlite")) {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          localSqliteDb = new SQL.Database(new Uint8Array(e.target.result));
+          const tablesRes = localSqliteDb.exec("SELECT name, sql FROM sqlite_master WHERE type='table'");
+          let schemaText = "";
+          if (tablesRes.length) {
+            schemaText = tablesRes[0].values.map(v => v[1]).join(";\n");
+            schemaInput.value = schemaText;
+            saveSettings();
+          }
+          pendingAttachment = { name: file.name, data: `تم تحميل قاعدة SQLite بنجاح.\nالجداول:\n${schemaText}` };
+          renderAttachmentBar();
+        };
+        reader.readAsArrayBuffer(file);
+      } else if (name.endsWith(".xlsx") || name.endsWith(".xls")) {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const wb = XLSX.read(new Uint8Array(e.target.result), { type: "array" });
+          let csvSummary = "";
+          wb.SheetNames.forEach(s => {
+            const rows = XLSX.utils.sheet_to_csv(wb.Sheets[s]).split("\n");
+            csvSummary += `--- ورقة: ${s} ---\n${rows.slice(0, 80).join("\n")}\n`;
+          });
+          pendingAttachment = { name: file.name, data: csvSummary };
+          renderAttachmentBar();
+        };
+        reader.readAsArrayBuffer(file);
+      } else {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          pendingAttachment = { name: file.name, data: e.target.result };
+          renderAttachmentBar();
+        };
+        reader.readAsText(file);
+      }
+      event.target.value = "";
+    }
+
+    function renderAttachmentBar() {
+      attachmentBar.innerHTML = pendingAttachment
+        ? `<div class="attachment-chip"><span>📎 ${pendingAttachment.name}</span><button onclick="pendingAttachment=null;renderAttachmentBar()" style="background:none;border:none;color:var(--danger);">✕</button></div>`
+        : "";
+    }
+
+    function startVoice() {
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRec) return alert("الإدخال الصوتي غير مدعوم في هذا المتصفح.");
+      const rec = new SpeechRec();
+      rec.lang = "ar-SA";
+      rec.onresult = (e) => {
+        promptInput.value += (promptInput.value ? " " : "") + e.results[0][0].transcript;
+      };
+      rec.start();
+    }
+
+    function saveChats() {
+      localStorage.setItem("android_ai_chats", JSON.stringify(conversations));
+      renderHistory();
+    }
+
+    function renderHistory() {
+      historyList.innerHTML = "";
+      conversations.forEach(c => {
+        const div = document.createElement("div");
+        div.className = "history-item" + (c.id === currentChatId ? " active" : "");
+        div.innerHTML = `<span onclick="loadChat('${c.id}');toggleDrawer(false);">${c.title}</span>
+          <button onclick="deleteChat('${c.id}')" style="background:none;border:none;color:var(--text-secondary);">🗑️</button>`;
+        historyList.appendChild(div);
+      });
+    }
+
+    function deleteChat(id) {
+      conversations = conversations.filter(c => c.id !== id);
+      currentChatId = conversations.length ? conversations[0].id : null;
+      saveChats();
+      currentChatId ? loadChat(currentChatId) : renderMessages([]);
+    }
+
+    function startNewChat() {
+      currentChatId = Date.now().toString();
+      conversations.unshift({ id: currentChatId, title: "محادثة جديدة", messages: [] });
+      saveChats();
+      renderMessages([]);
+    }
+
+    function loadChat(id) {
+      currentChatId = id;
+      const chat = conversations.find(c => c.id === id);
+      renderHistory();
+      renderMessages(chat ? chat.messages : []);
+    }
+
+    function renderMessages(messages) {
+      chatContainer.innerHTML = "";
+      if (!messages.length) {
+        chatContainer.innerHTML = `
+          <div class="empty-state">
+            <h2>مساعد الذكاء الاصطناعي وقواعد البيانات</h2>
+            <p>ارفع ملف <strong>SQLite (.db)</strong> أو <strong>Excel (.xlsx)</strong> لتحليله محليًا على هاتفك، أو اتصل بخادم Oracle/Access عبر الشبكة.</p>
+            <div class="quick-grid">
+              <div class="quick-card" onclick="promptInput.value='حلل ملف Excel المرفق واستخرج المؤشرات الرئيسية'">📊 تحليل ملف Excel على الهاتف</div>
+              <div class="quick-card" onclick="promptInput.value='اكتب استعلام SQL لعرض أعلى 10 سجلات قيمة'">🗄️ توليد وتشغيل استعلام SQL</div>
+            </div>
+          </div>`;
+        return;
+      }
+      messages.forEach(m => appendMsg(m.role, m.displayText));
+    }
+
+    function appendMsg(role, text) {
+      const empty = chatContainer.querySelector(".empty-state");
+      if (empty) empty.remove();
+      const wrap = document.createElement("div");
+      wrap.className = `message ${role}`;
+      wrap.innerHTML = `<div class="role-badge">${role === "user" ? "أنت" : "المساعد الذكي"}</div>`;
+      const body = document.createElement("div");
+      body.innerHTML = role === "assistant" ? marked.parse(text) : text.replace(/\n/g, "<br>");
+      wrap.appendChild(body);
+      chatContainer.appendChild(wrap);
+      chatContainer.scrollTop = chatContainer.scrollHeight;
+      return body;
+    }
+
+    async function sendMessage() {
+      const text = promptInput.value.trim();
+      if (!text && !pendingAttachment) return;
+      if (!currentChatId) startNewChat();
+      const chat = conversations.find(c => c.id === currentChatId);
+
+      const att = pendingAttachment;
+      pendingAttachment = null;
+      renderAttachmentBar();
+
+      if (chat.messages.length === 0) chat.title = (text || att.name).slice(0, 28);
+      const apiText = att ? `${text}\n\n--- مرفق (${att.name}) ---\n${att.data.slice(0, 14000)}` : text;
+
+      chat.messages.push({ role: "user", displayText: text || `[مرفق: ${att.name}]`, apiContent: apiText });
+      appendMsg("user", text || `[مرفق: ${att.name}]`);
+
+      promptInput.value = "";
+      sendBtn.disabled = true;
+      statusIndicator.textContent = "● يكتب...";
+
+      const sysPrompt = `أنت مساعد ذكي وخبير قواعد بيانات SQL و Excel تعمل على تطبيق أندرويد. التزم بالمخطط:\n${schemaInput.value || "غير محدد"}\nضع استعلامات SQL داخل كتلة \`\`\`sql.`;
+      const assistantDiv = appendMsg("assistant", "⏳ ...");
+
+      try {
+        const provider = aiProviderSelect.value;
+        const keyOrModel = apiKeyInput.value.trim();
+        let fullReply = "";
+
+        if (provider === "openai") {
+          if (!keyOrModel) throw new Error("افتح القائمة الجانبية (☰) وأدخل مفتاح OpenAI API.");
+          const res = await fetch("https://api.openai.com/v1/chat/completions", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "Authorization": `Bearer ${keyOrModel}` },
+            body: JSON.stringify({
+              model: "gpt-4o-mini",
+              stream: true,
+              messages: [{ role: "system", content: sysPrompt }, ...chat.messages.map(m => ({ role: m.role, content: m.apiContent }))]
+            })
+          });
+          if (!res.ok) throw new Error("فشل الاتصال بـ OpenAI.");
+          const reader = res.body.getReader();
+          const decoder = new TextDecoder("utf-8");
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            for (const line of decoder.decode(value).split("\n").filter(l => l.startsWith("data: "))) {
+              const str = line.replace("data: ", "").trim();
+              if (str === "[DONE]") break;
+              try {
+                fullReply += JSON.parse(str).choices[0]?.delta?.content || "";
+                assistantDiv.innerHTML = marked.parse(fullReply);
+              } catch (e) {}
+            }
+          }
+        } else {
+          const baseUrl = serverUrlInput.value.trim().replace(/\/$/, "");
+          const res = await fetch(`${baseUrl}/api/chat`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              model: keyOrModel || "qwen2.5-coder:7b",
+              stream: true,
+              messages: [{ role: "system", content: sysPrompt }, ...chat.messages.map(m => ({ role: m.role, content: m.apiContent }))]
+            })
+          });
+          if (!res.ok) throw new Error("تعذر الاتصال بخادم الشبكة.");
+          const reader = res.body.getReader();
+          const decoder = new TextDecoder("utf-8");
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            for (const line of decoder.decode(value).split("\n").filter(Boolean)) {
+              try {
+                const parsed = JSON.parse(line.replace(/^data:\s*/, ""));
+                fullReply += parsed.message?.content || parsed.choices?.[0]?.delta?.content || "";
+                assistantDiv.innerHTML = marked.parse(fullReply);
+              } catch (e) {}
+            }
+          }
+        }
+
+        chat.messages.push({ role: "assistant", displayText: fullReply, apiContent: fullReply });
+      } catch (err) {
+        assistantDiv.innerHTML = `<span style="color:var(--danger);">❌ ${err.message}</span>`;
+      } finally {
+        saveChats();
+        sendBtn.disabled = false;
+        statusIndicator.textContent = "● جاهز";
+      }
+    }
+
+    if (conversations.length > 0) loadChat(conversations[0].id);
+    else renderHistory();
+  </script>
+</body>
+</html>
